@@ -380,6 +380,59 @@ static Window window_under_pointer(WindowMover *m, int *out_px, int *out_py)
     return found;
 }
 
+/* Current frame rectangle of a managed client (frame = client + decorations). */
+static void mover_frame_now(WindowMover *m, Window w, int *x, int *y, int *fw, int *fh)
+{
+    XWindowAttributes a;
+    int ext[4];
+    int ax = 0, ay = 0;
+    if (!XGetWindowAttributes(m->dpy, w, &a)) {
+        a.width = 0;
+        a.height = 0;
+    }
+    frame_extents(m->dpy, w, ext);
+    abs_position(m->dpy, m->root, w, &ax, &ay);
+    *x = ax - ext[0];
+    *y = ay - ext[2];
+    *fw = a.width + ext[0] + ext[1];
+    *fh = a.height + ext[2] + ext[3];
+}
+
+/* Wait (bounded) until the window manager has applied what we asked for:
+ * not maximized any more and smaller than the old maximized size want_w x
+ * want_h (when want_w > 0),
+ * and active (when want_active). Starting the Compiz move before that made
+ * it move the window from its old place, so the window jumped. Apps that
+ * answer resizes slowly (Firefox, GTK) or windows that were not focused
+ * need more than a fixed short sleep. Runs only once, at gesture start. */
+static void wait_settled(WindowMover *m, Window w, int want_w, int want_h,
+                         bool want_active, int timeout_ms)
+{
+    double end = tt_now() + timeout_ms / 1000.0;
+    for (;;) {
+        XSync(m->dpy, False);
+        bool ok = true;
+        if (want_w > 0) {
+            unsigned long n = 0;
+            long *st = get_prop(m->dpy, w, m->atom_state, &n);
+            if (prop_has(st, n, m->atom_max_h) || prop_has(st, n, m->atom_max_v))
+                ok = false;
+            free(st);
+            int x, y, fw, fh;
+            mover_frame_now(m, w, &x, &y, &fw, &fh);
+            /* want_w/h = the maximized size we are leaving: settled once
+             * the frame is clearly smaller (Compiz may round the new size). */
+            if (fw > want_w - 40 && fh > want_h - 40)
+                ok = false;
+        }
+        if (want_active && active_window(m->dpy, m->root) != w)
+            ok = false;
+        if (ok || tt_now() >= end)
+            return;
+        tt_sleep_ms(5);
+    }
+}
+
 static void mover_move_resize(WindowMover *m, Window w, int x, int y, int ww,
                               int hh, bool with_size)
 {
@@ -431,6 +484,7 @@ bool mover_begin(WindowMover *m, double px_per_count)
     int frame_x, frame_y;
 
     if (maximized) {
+        int old_w = frame_w, old_h = frame_h;
         int wa[4];
         work_area(m->dpy, m->root, m->screen_w, m->screen_h, wa);
         int wx = wa[0], wy = wa[1], ww = wa[2], wh = wa[3];
@@ -442,6 +496,7 @@ bool mover_begin(WindowMover *m, double px_per_count)
                      m->atom_max_v, wid, false);
         tt_sleep_ms(20);
         mover_move_resize(m, wid, frame_x, frame_y, frame_w, frame_h, true);
+        wait_settled(m, wid, old_w, old_h, false, 250);
     } else {
         frame_x = abs_x - ext[0];
         frame_y = abs_y - ext[2];
@@ -459,10 +514,23 @@ bool mover_begin(WindowMover *m, double px_per_count)
 
     if (active_window(m->dpy, m->root) != wid) {
         activate_window(m->dpy, m->root, wid, m->atom_active);
-        tt_sleep_ms(30);
+        wait_settled(m, wid, 0, 0, true, 150);
     }
     XRaiseWindow(m->dpy, wid);
     XFlush(m->dpy);
+
+    /* Start from where the window really is now, not where we asked it to
+     * be: if the window manager was still busy, the move stays exact. */
+    {
+        int rx, ry, rw, rh;
+        mover_frame_now(m, wid, &rx, &ry, &rw, &rh);
+        if (rw > 0 && rh > 0) {
+            m->want_x = (double)rx;
+            m->want_y = (double)ry;
+            m->frame_w = (double)rw;
+            m->frame_h = (double)rh;
+        }
+    }
 
     m->wm_grab = compiz_grab(m, cx, cy);
     return true;
