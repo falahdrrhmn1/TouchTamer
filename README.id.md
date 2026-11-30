@@ -16,6 +16,8 @@
 
 TouchTamer adalah program kecil yang berjalan di latar belakang untuk laptop Windows. Gesturnya sama di semua aplikasi, termasuk di desktop kosong.
 
+> **Pakai Linux?** Versi Linux (X11, ditulis dalam C) ada di folder [`linux`](linux/README.id.md).
+
 | Yang ingin dilakukan | Caranya |
 |---|---|
 | Mengatur **brightness** | Tahan `Ctrl`+`Shift`, lalu geser naik atau turun dengan **2 jari** di **sisi kiri** touchpad |

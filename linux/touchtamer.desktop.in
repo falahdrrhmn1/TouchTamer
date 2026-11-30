@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TouchTamer
+Comment=Touchpad gestures for brightness, volume and windows
+Exec=@BIN@
+Icon=input-touchpad
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

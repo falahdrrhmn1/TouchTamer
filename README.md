@@ -16,6 +16,8 @@
 
 TouchTamer is a small background program for Windows laptops. Its gestures work the same in every application, and on the empty desktop too.
 
+> **Using Linux?** A native Linux version (X11, written in C) is in the [`linux`](linux/README.md) folder.
+
 | What you want | What you do |
 |---|---|
 | Change **brightness** | Hold `Ctrl`+`Shift`, then swipe up or down with **2 fingers** on the **left half** of the touchpad |
