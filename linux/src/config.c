@@ -29,6 +29,7 @@ void config_defaults(Config *cfg)
     cfg->hide_after_ms = 850;
     cfg->alpha = 245;
     cfg->suppress_scroll = 1;
+    cfg->numpad = 1;
     cfg->debug = 0;
 }
 
@@ -121,6 +122,8 @@ void config_load(Config *cfg, const char *path)
             set_int(&cfg->alpha, val);
         } else if (strcasecmp(key, "suppress_scroll") == 0) {
             set_int(&cfg->suppress_scroll, val);
+        } else if (strcasecmp(key, "numpad") == 0) {
+            set_int(&cfg->numpad, val);
         } else if (strcasecmp(key, "debug") == 0) {
             set_int(&cfg->debug, val);
         }

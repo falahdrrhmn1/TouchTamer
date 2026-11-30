@@ -18,6 +18,7 @@ typedef struct {
     int hide_after_ms;
     int alpha;
     int suppress_scroll;
+    int numpad;
     int debug;
 } Config;
 

@@ -23,6 +23,8 @@ TouchTamer untuk Linux adalah program C kecil yang berjalan di latar belakang. I
 | **Pindahkan jendela** | Arahkan kursor ke jendela, lalu geser dengan **5 jari** |
 | Ubah **ukuran jendela** | `Alt`+`Atas` dan `Alt`+`Bawah` |
 | Ubah **lebar jendela** | `Alt`+`Kanan` dan `Alt`+`Kiri` |
+| Ketik **angka** di touchpad | Tahan `Ctrl`+`Shift`, lalu **ketuk** dengan **1 jari** (lihat [Tombol angka](#tombol-angka)) |
+| **Kunci** mode angka | Tahan `Ctrl`+`Shift`, lalu **ketuk** dengan **2 jari**. Keluar dengan `Esc` atau `Enter` |
 
 Memakai sekitar 7 MB memori dan hampir 0% CPU. Program tidur sampai touchpad atau shortcut dipakai: tanpa timer dan tanpa proses pembantu.
 
@@ -46,7 +48,7 @@ Shortcut `Alt`+panah tetap jalan tanpa touchpad.
 1. Pasang alat build. Di Debian atau Ubuntu:
 
    ```sh
-   sudo apt install build-essential pkg-config libgtk-3-dev libx11-dev libxi-dev libxtst-dev libpulse-dev
+   sudo apt install build-essential pkg-config libgtk-3-dev libx11-dev libxi-dev libxtst-dev libxext-dev libcairo2-dev libpulse-dev
    ```
 
 2. Build dan pasang:
@@ -69,6 +71,38 @@ Hanya satu salinan yang bisa jalan. Menjalankannya lagi akan menampilkan pesan l
 ## Ubah setelan
 
 Edit `~/.config/touchtamer/TouchTamer.ini`, lalu jalankan ulang (`pkill -x touchtamer; touchtamer &`). Setiap opsi dijelaskan di dalam file itu. Lihat apa yang dibaca TouchTamer tanpa menjalankannya: `touchtamer --check-config`.
+
+## Tombol angka
+
+Selama `Ctrl`+`Shift` ditahan, touchpad menjadi papan angka seperti telepon. Ketuk sekali dengan 1 jari:
+
+```
+┌───┬───┬───┐
+│ 1 │ 2 │ 3 │
+├───┼───┼───┤
+│ 4 │ 5 │ 6 │
+├───┼───┼───┤
+│ 7 │ 8 │ 9 │
+├───┼───┼───┤
+│ . │ 0 │ ⌫ │   ⌫ = Backspace
+└───┴───┴───┘
+```
+
+- Papan angka transparan kecil muncul di tengah bawah layar dan menyalakan angka yang diketuk.
+- Aplikasi menerima angka biasa, bukan `Ctrl`+`Shift`+angka. Bisa mengetuk beberapa angka selama tombol ditahan.
+- Hanya ketukan singkat yang dihitung. Geser 1 jari tetap menggerakkan kursor, geser 2 jari tetap mengatur kecerahan/volume.
+- Selama mode angka aktif, tap-to-click dijeda supaya ketukan tidak menjadi klik, lalu kembali begitu tombol dilepas.
+
+**Kunci:** tahan `Ctrl`+`Shift` lalu ketuk dengan **2 jari**. Tepi papan menjadi biru dan mode angka tetap aktif walau tombol dilepas. Keluar dengan `Esc` (tidak sampai ke aplikasi), `Enter` (terkirim ke aplikasi sekaligus keluar), atau ketuk 2 jari lagi. Kunci juga lepas sendiri setelah 2 menit tanpa ketukan. Matikan fitur ini dengan `numpad=0` di file setelan.
+
+## Rasa kursor (opsional)
+
+`extras/trackpad` hanya mengubah cara kursor mengikuti jari (kurva akselerasi libinput yang mulus: presisi saat pelan, meluncur jauh saat cepat, mirip trackpad MacBook). Tap, klik, gestur, dan scroll tidak berubah.
+
+```sh
+install -m755 extras/trackpad ~/.local/bin/trackpad
+trackpad mac          # juga: mac-cepat, mac-pelan, asli (bawaan libinput), status
+```
 
 ## Perilaku shortcut ukuran jendela
 

@@ -19,10 +19,11 @@
 #include <unistd.h>
 
 #include "hud.h"
+#include "numpad.h"
 #include "level.h"
 #include "xctl.h"
 
-#define VERSION "1.0"
+#define VERSION "1.1"
 
 enum { HK_NONE = 0, HK_UP, HK_DOWN, HK_LEFT, HK_RIGHT };
 
@@ -56,6 +57,7 @@ typedef struct {
     ScrollGuard guard;
     WindowMover mover;
     WindowSizer sizer;
+    Numpad numpad;
 
     bool suppress;
     bool stopping;
@@ -159,9 +161,26 @@ static void handle_frame(App *a, const Contact *contacts, int n, double now)
     if (a->stopping)
         return;
 
+    numpad_frame(&a->numpad, contacts, n, now);
+
     if (a->cfg.level_gesture) {
         bool was_active = a->pad.active;
-        bool mods = (n == 2) ? modifiers_down(&a->mod) : false;
+        /* Ask X whether the gesture keys are held once per two-finger touch,
+         * not on every frame: plain two-finger scrolling used to cost one X
+         * round trip per frame (~60/s). */
+        static int mod_ids[2] = {-1, -1};
+        static bool mod_cached = false;
+        bool mods = false;
+        if (n == 2) {
+            if (!(mod_ids[0] == contacts[0].id && mod_ids[1] == contacts[1].id)) {
+                mod_ids[0] = contacts[0].id;
+                mod_ids[1] = contacts[1].id;
+                mod_cached = modifiers_down(&a->mod);
+            }
+            mods = mod_cached;
+        } else {
+            mod_ids[0] = mod_ids[1] = -1;
+        }
         int target = 0;
         double dy = 0.0;
         bool started = false;
@@ -359,6 +378,8 @@ static gboolean xfd_cb(gint fd, GIOCondition cond, gpointer data)
     while (XPending(a->dpy) > 0) {
         XEvent ev;
         XNextEvent(a->dpy, &ev);
+        if (numpad_xevent(&a->numpad, &ev))
+            continue;
         if (ev.type == KeyPress)
             handle_hotkey(a, &ev.xkey);
     }
@@ -427,6 +448,7 @@ static int do_check_config(void)
     printf("hide_after_ms=%d\n", cfg.hide_after_ms);
     printf("alpha=%d\n", cfg.alpha);
     printf("suppress_scroll=%d\n", cfg.suppress_scroll);
+    printf("numpad=%d\n", cfg.numpad);
     printf("debug=%d\n", cfg.debug);
     return 0;
 }
@@ -502,10 +524,13 @@ static int run_daemon(void)
     guard_init(&a->guard, a->dpy,
                a->have_reader ? a->reader.name : NULL, a->cfg.suppress_scroll);
     hotkeys_setup(a);
+    numpad_init(&a->numpad, a->dpy, &a->cfg,
+                a->have_reader ? a->reader.name : NULL, a->reader.x_max,
+                a->reader.y_max, &a->mod);
 
     if (a->have_reader)
         a->src_evdev = g_unix_fd_add(a->reader.fd, G_IO_IN, evdev_cb, a);
-    if (a->nhk > 0)
+    if (a->nhk > 0 || (a->cfg.numpad && a->have_reader))
         a->src_xfd =
             g_unix_fd_add(ConnectionNumber(a->dpy), G_IO_IN, xfd_cb, a);
     a->src_sigint = g_unix_signal_add(SIGINT, quit_int_cb, a);
@@ -523,6 +548,7 @@ static int run_daemon(void)
     if (a->src_sigterm)
         g_source_remove(a->src_sigterm);
     level_flush(a->level, true);
+    numpad_shutdown(&a->numpad);
     guard_restore(&a->guard);
     mover_end(&a->mover);
 
@@ -551,7 +577,7 @@ int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--version") == 0) {
-            printf("touchtamer-c %s\n", VERSION);
+            printf("TouchTamer for Linux %s\n", VERSION);
             return 0;
         }
         if (strcmp(argv[i], "--check-config") == 0)

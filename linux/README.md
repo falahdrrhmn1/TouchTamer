@@ -23,6 +23,8 @@ TouchTamer for Linux is a small C program that runs in the background. It reads 
 | **Move a window** | Put the cursor over the window, then swipe with **5 fingers** |
 | Change **window size** | `Alt`+`Up` and `Alt`+`Down` |
 | Change **window width** | `Alt`+`Right` and `Alt`+`Left` |
+| Type **numbers** on the touchpad | Hold `Ctrl`+`Shift`, then **tap** with **1 finger** (see [Number keys](#number-keys)) |
+| **Lock** number mode | Hold `Ctrl`+`Shift`, then **tap** with **2 fingers**. Leave with `Esc` or `Enter` |
 
 It uses about 7 MB of memory and close to 0% CPU. It sleeps until the touchpad or a hotkey is used: there are no timers and no helper processes.
 
@@ -46,7 +48,7 @@ The `Alt`+arrow hotkeys work without a touchpad.
 1. Install the build tools. On Debian or Ubuntu:
 
    ```sh
-   sudo apt install build-essential pkg-config libgtk-3-dev libx11-dev libxi-dev libxtst-dev libpulse-dev
+   sudo apt install build-essential pkg-config libgtk-3-dev libx11-dev libxi-dev libxtst-dev libxext-dev libcairo2-dev libpulse-dev
    ```
 
 2. Build and install:
@@ -82,13 +84,56 @@ Edit `~/.config/touchtamer/TouchTamer.ini`, then restart TouchTamer (`pkill -x t
 | `suppress_scroll` | `1` | Pause touchpad scrolling during a gesture, so the page does not scroll |
 | `hide_after_ms` | `850` | How long the percentage panel stays visible |
 | `alpha` | `245` | Panel opacity, 40 to 255 |
+| `numpad` | `1` | Number keys on the touchpad on or off |
 | `debug` | `0` | `1` writes a log to `~/.cache/touchtamer/TouchTamer.log` |
 
 Check what TouchTamer reads, without starting it: `touchtamer --check-config`.
 
+## Number keys
+
+While you hold `Ctrl`+`Shift`, the touchpad becomes a phone-style keypad. Tap once with one finger:
+
+```
+┌───┬───┬───┐
+│ 1 │ 2 │ 3 │
+├───┼───┼───┤
+│ 4 │ 5 │ 6 │
+├───┼───┼───┤
+│ 7 │ 8 │ 9 │
+├───┼───┼───┤
+│ . │ 0 │ ⌫ │   ⌫ = Backspace
+└───┴───┴───┘
+```
+
+- A small see-through keypad appears at the bottom centre of the screen and lights up the key you tapped. It is drawn directly with Xlib and cairo, so it shows up at once.
+- The app receives the plain number, not `Ctrl`+`Shift`+number. You can tap several numbers while you keep holding the keys.
+- Only short taps count. Sliding one finger still moves the pointer, and two-finger swipes still change brightness and volume.
+- While number mode is on, tap-to-click is paused so the taps do not click. It comes back as soon as you let go (and after a crash, at the next start).
+
+**Lock:** hold `Ctrl`+`Shift` and tap with **two fingers**. The keypad gets a blue edge and stays on after you let go of the keys, so you can tap numbers without holding anything. Leave it with:
+
+| Key | What happens |
+|---|---|
+| `Esc` | Leaves number mode. The app does not receive the `Esc` |
+| `Enter` | The app receives `Enter` (for example to submit) and number mode ends |
+| Two-finger tap | Toggles the lock off |
+
+The lock also ends by itself after two minutes without a tap.
+
 ## How the window size hotkeys behave
 
 `Alt`+`Up` makes the active window one step larger: 40%, 75%, 90%, 95% of the screen, then maximized. `Alt`+`Down` goes back one step. Nothing wraps around: `Alt`+`Up` on a maximized window and `Alt`+`Down` at 40% do nothing. Each press sends one resize, so window effects such as Compiz wobbly windows play once and smoothly. Terminals that resize in character steps are handled too.
+
+## Cursor feel (optional)
+
+`extras/trackpad` is a separate helper that changes only how the pointer follows your finger. It uses a smooth libinput custom acceleration curve: precise when you move slowly, and longer glides on fast swipes, closer to a MacBook trackpad. Tapping, clicking, gestures and scrolling are not changed.
+
+```sh
+install -m755 extras/trackpad ~/.local/bin/trackpad
+trackpad mac          # also: mac-cepat (faster), mac-pelan (calmer), asli (libinput default), status
+```
+
+It applies the preset at once with `xinput` and keeps it in `/etc/X11/xorg.conf.d/41-trackpad-feel.conf` (it asks for `sudo` to write that file).
 
 ## Uninstall
 
