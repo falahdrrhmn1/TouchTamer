@@ -250,11 +250,18 @@ static bool compiz_move(WindowMover *m, const char *method, Window win, int x,
 
     GVariantBuilder b;
     g_variant_builder_init(&b, G_VARIANT_TYPE(sig));
-    g_variant_builder_add(&b, "si", "root", (gint32)m->root);
+    /* Compiz takes a flat list of (name, value) pairs: s i s i ... Each item
+     * must be added on its own; adding "si" as one value made an invalid
+     * message, so Compiz started a move with no window and nothing moved. */
+    g_variant_builder_add(&b, "s", "root");
+    g_variant_builder_add(&b, "i", (gint32)m->root);
     if (with_win) {
-        g_variant_builder_add(&b, "si", "window", (gint32)win);
-        g_variant_builder_add(&b, "si", "x", (gint32)x);
-        g_variant_builder_add(&b, "si", "y", (gint32)y);
+        g_variant_builder_add(&b, "s", "window");
+        g_variant_builder_add(&b, "i", (gint32)win);
+        g_variant_builder_add(&b, "s", "x");
+        g_variant_builder_add(&b, "i", (gint32)x);
+        g_variant_builder_add(&b, "s", "y");
+        g_variant_builder_add(&b, "i", (gint32)y);
     }
     GVariant *params = g_variant_builder_end(&b);
 
